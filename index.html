@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>આવક-જાવક હિસાબ એપ | Society Income & Expense Tracker 2026</title>
+    <!-- PWA / Chrome App Friendly Meta Tags -->
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="હિસાબ એપ">
+    
+    <!-- Google Fonts: Inter & Noto Sans Gujarati -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Gujarati"', '"Inter"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Chart.js for Dashboard Visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans Gujarati', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar for smooth feel */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Print Styles for clean PDF/Print Reports */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .print-shadow-none {
+                box-shadow: none !important;
+                border: 1px solid #e2e8f0 !important;
+            }
+            .print-break-inside-avoid {
+                break-inside: avoid;
+            }
+            .print-show-all {
+                display: block !important;
+            }
+        }
+        /* Smooth modal transitions */
+        .modal-enter {
+            animation: modalFadeIn 0.2s ease-out forwards;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.96) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo & Title -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-sm">
+                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-slate-900 leading-tight">આવક-જાવક હિસાબ એપ</h1>
+                        <p class="text-xs text-slate-500 hidden sm:block">Society Income &amp; Expense Accounting • 2026</p>
+                    </div>
+                </div>
+
+                <!-- Header Actions -->
+                <div class="flex items-center gap-2">
+                    <button onclick="openAddModal()" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-3.5 py-2 rounded-xl shadow-sm transition-all active:scale-95">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">નવી એન્ટ્રી</span>
+                        <span class="sm:hidden">ઉમેરો</span>
+                    </button>
+
+                    <!-- Utility Dropdown / Buttons -->
+                    <div class="hidden md:flex items-center gap-1.5 ml-1">
+                        <button onclick="exportToCSV()" title="Export to Excel/CSV" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-3 py-2 rounded-xl transition-colors">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Excel / CSV</span>
+                        </button>
+                        <button onclick="window.print()" title="Print / Save PDF" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-3 py-2 rounded-xl transition-colors">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>પ્રિન્ટ / PDF</span>
+                        </button>
+                        <button onclick="confirmResetData()" title="Reset to Default 2026 Data" class="inline-flex items-center justify-center bg-rose-50 hover:bg-rose-100 text-rose-600 p-2 rounded-xl transition-colors">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Mobile Menu Button -->
+                    <button onclick="toggleMobileMenu()" class="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100">
+                        <i data-lucide="more-vertical" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Actions Bar -->
+        <div id="mobileMenu" class="hidden md:hidden border-t border-slate-100 bg-slate-50 px-4 py-2.5 flex items-center justify-around gap-2">
+            <button onclick="exportToCSV(); toggleMobileMenu();" class="flex-1 flex items-center justify-center gap-1.5 bg-white border border-slate-200 text-slate-700 text-xs font-medium py-2 rounded-lg shadow-xs">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                CSV ડાઉનલોડ
+            </button>
+            <button onclick="window.print(); toggleMobileMenu();" class="flex-1 flex items-center justify-center gap-1.5 bg-white border border-slate-200 text-slate-700 text-xs font-medium py-2 rounded-lg shadow-xs">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                પ્રિન્ટ / PDF
+            </button>
+            <button onclick="confirmResetData(); toggleMobileMenu();" class="flex items-center justify-center gap-1 bg-rose-50 border border-rose-200 text-rose-600 text-xs font-medium px-3 py-2 rounded-lg">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                રીસેટ
+            </button>
+        </div>
+    </header>
+
+    <!-- Print-only Header -->
+    <div class="hidden print:block px-8 pt-6 pb-2 border-b-2 border-slate-800 mb-4">
+        <div class="flex justify-between items-end">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">આવક-જાવક હિસાબ રિપોર્ટ (2026)</h1>
+                <p class="text-sm text-slate-600">Society Income &amp; Expense Accounting Statement</p>
+            </div>
+            <p class="text-xs text-slate-500" id="printDate"></p>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Summary Cards Grid -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 mb-6">
+            <!-- Total Income -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm print-shadow-none flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">કુલ જમા / આવક</span>
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="trending-up" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-xl sm:text-2xl font-bold text-emerald-600" id="statTotalJama">₹0</div>
+                    <div class="text-xs text-slate-400 mt-1" id="statCountJama">0 એન્ટ્રીઓ</div>
+                </div>
+            </div>
+
+            <!-- Total Expense -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm print-shadow-none flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">કુલ જાવક / ખર્ચ</span>
+                    <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <i data-lucide="trending-down" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-xl sm:text-2xl font-bold text-rose-600" id="statTotalJavak">₹0</div>
+                    <div class="text-xs text-slate-400 mt-1" id="statCountJavak">0 એન્ટ્રીઓ</div>
+                </div>
+            </div>
+
+            <!-- Net Balance -->
+            <div class="bg-gradient-to-br from-indigo-600 to-blue-600 rounded-2xl p-4 sm:p-5 text-white shadow-sm print-shadow-none flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs sm:text-sm font-medium text-indigo-100">ચોખ્ખી બચત / સિલક</span>
+                    <div class="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center">
+                        <i data-lucide="scale" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-xl sm:text-2xl font-bold" id="statBalance">₹0</div>
+                    <div class="text-xs text-indigo-100 mt-1">Net Balance (જમા - જાવક)</div>
+                </div>
+            </div>
+
+            <!-- Total Entries -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm print-shadow-none flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">કુલ એન્ટ્રીઓ</span>
+                    <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-xl sm:text-2xl font-bold text-slate-800" id="statTotalEntries">0</div>
+                    <div class="text-xs text-slate-400 mt-1">Auto-saved in browser</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="bg-white rounded-2xl p-1.5 border border-slate-200/80 shadow-sm mb-6 inline-flex flex-wrap w-full sm:w-auto gap-1 no-print">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-indigo-50 text-indigo-700">
+                <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                <span>ડેશબોર્ડ</span>
+            </button>
+            <button onclick="switchTab('jama')" id="tab-jama" class="tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all text-slate-600 hover:bg-slate-50">
+                <i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-600"></i>
+                <span>જમા / આવક</span>
+                <span id="badge-jama" class="ml-0.5 text-xs bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full font-semibold">0</span>
+            </button>
+            <button onclick="switchTab('javak')" id="tab-javak" class="tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all text-slate-600 hover:bg-slate-50">
+                <i data-lucide="arrow-up-right" class="w-4 h-4 text-rose-600"></i>
+                <span>જાવક / ખર્ચ</span>
+                <span id="badge-javak" class="ml-0.5 text-xs bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full font-semibold">0</span>
+            </button>
+        </div>
+
+        <!-- TAB 1: DASHBOARD -->
+        <section id="view-dashboard" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Chart Card -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm print-break-inside-avoid">
+                    <h2 class="text-base font-bold text-slate-800 mb-1">આવક vs જાવક સારાંશ</h2>
+                    <p class="text-xs text-slate-500 mb-4">Income vs Expense Breakdown</p>
+                    <div class="relative h-60 flex items-center justify-center">
+                        <canvas id="summaryChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Recent Entries Overview -->
+                <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm print-break-inside-avoid">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-800">તાજેતરની એન્ટ્રીઓ (Recent Entries)</h2>
+                            <p class="text-xs text-slate-500">છેલ્લી 8 જમા અને જાવક વિગતો</p>
+                        </div>
+                        <button onclick="openAddModal()" class="no-print text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> ઉમેરો
+                        </button>
+                    </div>
+                    <div id="recentEntriesList" class="divide-y divide-slate-100">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: JAMA (INCOME) -->
+        <section id="view-jama" class="hidden print-show-all">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden print-shadow-none">
+                <!-- Table Header Controls -->
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i data-lucide="arrow-down-left" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">જમા / આવક (Income - Jama)</h2>
+                            <p class="text-xs text-slate-500">કુલ: <span id="jamaSubTotal" class="font-semibold text-emerald-600">₹0</span></p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 no-print">
+                        <div class="relative flex-1 sm:w-64">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="searchJama" oninput="renderTables()" placeholder="નામ, ફ્લેટ, કારણ શોધો..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                        </div>
+                        <button onclick="openAddModal('jama')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl flex items-center gap-1.5 whitespace-nowrap transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>જમા ઉમેરો</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Responsive Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200/80">
+                                <th class="py-3 px-4 w-12">#</th>
+                                <th class="py-3 px-4">તારીખ</th>
+                                <th class="py-3 px-4">ફ્લેટ / રેફરન્સ</th>
+                                <th class="py-3 px-4">નામ</th>
+                                <th class="py-3 px-4">કારણ / વિગત</th>
+                                <th class="py-3 px-4 text-right">રકમ (₹)</th>
+                                <th class="py-3 px-4 text-center no-print w-24">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="jamaTableBody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="jamaEmptyState" class="hidden py-12 text-center text-slate-400">
+                    <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                    <p class="text-sm">કોઈ જમા એન્ટ્રી મળી નથી</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: JAVAK (EXPENSE) -->
+        <section id="view-javak" class="hidden print-show-all mt-6 print:mt-8">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden print-shadow-none">
+                <!-- Table Header Controls -->
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                            <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">જાવક / ખર્ચ (Expense - Javak)</h2>
+                            <p class="text-xs text-slate-500">કુલ: <span id="javakSubTotal" class="font-semibold text-rose-600">₹0</span></p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 no-print">
+                        <div class="relative flex-1 sm:w-64">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="searchJavak" oninput="renderTables()" placeholder="નામ, વિગત, પ્રૂફ શોધો..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500">
+                        </div>
+                        <button onclick="openAddModal('javak')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl flex items-center gap-1.5 whitespace-nowrap transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>જાવક ઉમેરો</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Responsive Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200/80">
+                                <th class="py-3 px-4 w-12">#</th>
+                                <th class="py-3 px-4">તારીખ</th>
+                                <th class="py-3 px-4">રેફરન્સ / વિગત</th>
+                                <th class="py-3 px-4">નામ</th>
+                                <th class="py-3 px-4">કારણ</th>
+                                <th class="py-3 px-4">પ્રૂફ / હસ્તે</th>
+                                <th class="py-3 px-4 text-right">રકમ (₹)</th>
+                                <th class="py-3 px-4 text-center no-print w-24">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="javakTableBody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="javakEmptyState" class="hidden py-12 text-center text-slate-400">
+                    <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                    <p class="text-sm">કોઈ જાવક એન્ટ્રી મળી નથી</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8 no-print">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+            <p>આવક-જાવક હિસાબ એપ • બધો ડેટા તમારા બ્રાઉઝરમાં (localStorage) સુરક્ષિત રીતે સેવ થાય છે.</p>
+        </div>
+    </footer>
+
+    <!-- ADD / EDIT ENTRY MODAL -->
+    <div id="entryModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden modal-enter">
+            <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+                <h3 id="modalTitle" class="text-lg font-bold text-slate-900">નવી એન્ટ્રી ઉમેરો</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="entryForm" onsubmit="saveEntry(event)" class="p-5 space-y-4">
+                <input type="hidden" id="entryId">
+
+                <!-- Type Selector -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">પ્રકાર (Type)</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="entryType" value="jama" class="peer sr-only" checked onchange="toggleProofField()">
+                            <div class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold text-sm peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition-all">
+                                <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+                                <span>જમા / આવક</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="entryType" value="javak" class="peer sr-only" onchange="toggleProofField()">
+                            <div class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold text-sm peer-checked:border-rose-500 peer-checked:bg-rose-50 peer-checked:text-rose-700 transition-all">
+                                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                                <span>જાવક / ખર્ચ</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Amount & Date -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="entryAmount" class="block text-xs font-semibold text-slate-600 mb-1">રકમ (₹) <span class="text-rose-500">*</span></label>
+                        <input type="number" id="entryAmount" required min="1" step="any" placeholder="દા.ત. 1500" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="entryDate" class="block text-xs font-semibold text-slate-600 mb-1">તારીખ (Date)</label>
+                        <input type="text" id="entryDate" placeholder="દા.ત. 31/12/26" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <!-- Unit / Reference -->
+                <div>
+                    <label for="entryUnit" class="block text-xs font-semibold text-slate-600 mb-1">રેફરન્સ / યુનિટ / ફ્લેટ નં.</label>
+                    <input type="text" id="entryUnit" placeholder="દા.ત. D/302 અથવા ગટર સફાઈ" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                </div>
+
+                <!-- Name -->
+                <div>
+                    <label for="entryName" class="block text-xs font-semibold text-slate-600 mb-1">નામ (Name)</label>
+                    <input type="text" id="entryName" placeholder="દા.ત. પટેલ વિશાલભાઈ" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                </div>
+
+                <!-- Reason -->
+                <div>
+                    <label for="entryReason" class="block text-xs font-semibold text-slate-600 mb-1">કારણ / વિગત (Reason)</label>
+                    <input type="text" id="entryReason" placeholder="દા.ત. એન્ટ્રી ફી, ખુરશી, પ્રસંગ..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                </div>
+
+                <!-- Proof / Handled By (Optional for Jama, prominent for Javak) -->
+                <div id="proofFieldWrapper">
+                    <label for="entryProof" class="block text-xs font-semibold text-slate-600 mb-1">પ્રૂફ / હસ્તે (GPay, Cash, બિલ નં.)</label>
+                    <input type="text" id="entryProof" placeholder="દા.ત. Cash, GPay નં., મનુભાઈ હસ્તે" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                </div>
+
+                <!-- Submit Buttons -->
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2.5 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">રદ કરો</button>
+                    <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors flex items-center gap-1.5">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>સેવ કરો</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CUSTOM CONFIRMATION MODAL (No alert/confirm) -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 text-center modal-enter">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirmTitle" class="text-base font-bold text-slate-900 mb-1">શું તમે ખાતરી કરો છો?</h3>
+            <p id="confirmMessage" class="text-sm text-slate-500 mb-5">આ ક્રિયા પૂર્વવત કરી શકાશે નહીં.</p>
+            <div class="flex gap-2 justify-center">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ના, રદ કરો</button>
+                <button id="confirmActionBtn" class="flex-1 py-2.5 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl">હા, આગળ વધો</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- APPLICATION SCRIPT -->
+    <script>
+        const STORAGE_KEY = 'aavak_javak_hisab_2026_v1';
+
+        // Exact initial data from Aavak_Javak_Hisab_Exact_2026-v4.xlsx
+        const DEFAULT_DATA = [
+            // --- JAMA (INCOME) - 22 Rows, Total ₹34,150 ---
+            { id: 'j-1',  type: 'jama', amount: 1500, unit: 'D/302', date: '7/1/26', name: 'Jayvardhan Patel', reason: 'નવરાત્રી ફાળો', proof: '' },
+            { id: 'j-2',  type: 'jama', amount: 715,  unit: 'C/104', date: '18/2/26', name: 'Akshary DEVAKAR (S2/1701)', reason: 'ખુરશી-11, ગાદલા-10', proof: '' },
+            { id: 'j-3',  type: 'jama', amount: 1500, unit: 'A/703', date: '?/2/26', name: '—', reason: 'એન્ટ્રી ફી', proof: '' },
+            { id: 'j-4',  type: 'jama', amount: 1500, unit: 'D/501', date: '15/2/26', name: 'વિશાલભાઈ ચૌધરી', reason: 'એન્ટ્રી ફી', proof: '' },
+            { id: 'j-5',  type: 'jama', amount: 150,  unit: 'D/104', date: '21/2/26', name: 'Himanshu B. Patel (S2/1702)', reason: '30 ખુરશી', proof: '' },
+            { id: 'j-6',  type: 'jama', amount: 1200, unit: 'A/604', date: '23/2/26', name: 'Aswinbhai Patel', reason: '30 ગાદલા = 750 (અને અન્ય)', proof: '' },
+            { id: 'j-7',  type: 'jama', amount: 55,   unit: 'A/604', date: '23/2/26', name: 'અશ્વિનભાઈ (S2/1703)', reason: '50 ખુરશી = 250, 4 ટેબલ = 200', proof: '' },
+            { id: 'j-8',  type: 'jama', amount: 1500, unit: 'D/303', date: '11/3/26', name: 'અલ્પેશભાઈ પટેલ પાસેથી જમા', reason: 'એન્ટ્રી ફી (1403)', proof: '' },
+            { id: 'j-9',  type: 'jama', amount: 1500, unit: 'D/602', date: '11/3/26', name: 'નરેશભાઈ પટેલ', reason: 'એન્ટ્રી ફી (1404)', proof: '' },
+            { id: 'j-10', type: 'jama', amount: 1500, unit: 'D/503', date: '5/4/26', name: 'સંજયભાઈ પાસેથી જમા', reason: 'એન્ટ્રી ફી (1407)', proof: '' },
+            { id: 'j-11', type: 'jama', amount: 7175, unit: 'A/504', date: '08/5/26', name: 'વિનોદકુમાર / વિપુલભાઈ', reason: 'લગ્ન પ્રસંગ ખુરશી (1706)', proof: '' },
+            { id: 'j-12', type: 'jama', amount: 1500, unit: 'A/304', date: '26/5/26', name: 'દિનેશભાઈ', reason: 'એન્ટ્રી ફી (1406)', proof: '' },
+            { id: 'j-13', type: 'jama', amount: 1500, unit: 'D/304', date: '4/6/26', name: 'વિઠ્ઠલભાઈ / વિપુલભાઈ પટેલ', reason: 'એન્ટ્રી ફી (1408)', proof: '' },
+            { id: 'j-14', type: 'jama', amount: 1500, unit: 'A/203', date: '15/3/26', name: 'ભાટિયા હર્ષદભાઈ', reason: 'એન્ટ્રી ફી (1405)', proof: '' },
+            { id: 'j-15', type: 'jama', amount: 2480, unit: 'C/303', date: '16/6/26', name: 'વિશાલભાઈ પટેલ', reason: 'ટેબલ, ખુરશી પ્રસંગ: 1100, ખુરશી (1705)', proof: '' },
+            { id: 'j-16', type: 'jama', amount: 1500, unit: 'A/802', date: '16/6/26', name: 'વિશાલ એમ. પટેલ', reason: 'એન્ટ્રી ફી (1409)', proof: '' },
+            { id: 'j-17', type: 'jama', amount: 1500, unit: 'E-102', date: '25/7/26', name: '—', reason: 'એન્ટ્રી ફી (1410)', proof: '' },
+            { id: 'j-18', type: 'jama', amount: 2300, unit: 'C-303', date: '6/8/26', name: 'વિશાલ એમ પટેલ', reason: 'પ્રસંગ (રામાયણ)', proof: '' },
+            { id: 'j-19', type: 'jama', amount: 75,   unit: 'C-604', date: '22/10/26', name: 'જીતેન્દ્ર કુમાર', reason: 'પ્રસંગ (ખુરશી)', proof: '' },
+            { id: 'j-20', type: 'jama', amount: 200,  unit: 'C-902', date: '4/11/26', name: 'જીગ્નેશ ભાવસાર', reason: 'ટેબલ x 4', proof: '' },
+            { id: 'j-21', type: 'jama', amount: 2200, unit: 'E-604', date: '5/12/26', name: 'પટેલ ભરતભાઈ', reason: 'પ્રસંગ (લગ્ન)', proof: '' },
+            { id: 'j-22', type: 'jama', amount: 1100, unit: 'C-303', date: '8/12/26', name: 'પટેલ વિશાલ ભાઈ', reason: 'પ્રસંગ (ખુરશી/સામાન)', proof: '' },
+
+            // --- JAVAK (EXPENSE) - 12 Rows, Total ₹17,420 ---
+            { id: 'v-1',  type: 'javak', amount: 400,  unit: 'C/304', date: '1/2/26', name: 'Dharmesh bhai', reason: 'ઓફીસ ટેબલ બાબુ', proof: 'GPay 603206370266' },
+            { id: 'v-2',  type: 'javak', amount: 3000, unit: 'B/602', date: '15/2/26', name: 'Prakesh bhai (1500 હસ્તે સુરેશભાઈ, 1500 હસ્તે D/502 એન્ટ્રી ફી હસ્તે પ્રકાશભાઈ)', reason: 'ફેબ્રીકેશન જાળી', proof: 'Cash (B-Suresh bhai)' },
+            { id: 'v-3',  type: 'javak', amount: 2200, unit: '—', date: '11/3/26', name: '—', reason: 'પાવતીબુક - નવી - 2026', proof: 'Cash (પ્રહલાદભાઈ - A)' },
+            { id: 'v-4',  type: 'javak', amount: 520,  unit: 'રજીસ્ટર', date: '17/4/26', name: 'Rajeshwari Stationery', reason: 'સીક્યુરીટી રજીસ્ટર (2)', proof: 'Cash' },
+            { id: 'v-5',  type: 'javak', amount: 500,  unit: 'લોક x 5 no.', date: '8/5/26', name: 'Shree Umiya Hardware', reason: 'મીટર રૂમને લોક કરવા', proof: 'મનુભાઈ હસ્તે Cash' },
+            { id: 'v-6',  type: 'javak', amount: 4500, unit: 'ગટર સફાઈ', date: '7/6/26', name: 'વા.નં. 30', reason: 'બધા બ્લોકની ગટર સફાઈ', proof: 'મનુભાઈ હસ્તે Cash' },
+            { id: 'v-7',  type: 'javak', amount: 500,  unit: 'ગટર સફાઈ', date: '18/4/26', name: 'ભૂરાભાઈ (વા.નં. 32)', reason: '—', proof: 'મનુભાઈ હસ્તે' },
+            { id: 'v-8',  type: 'javak', amount: 300,  unit: 'ગટર', date: '—', name: '—', reason: '—', proof: 'મનુભાઈ હસ્તે' },
+            { id: 'v-9',  type: 'javak', amount: 4000, unit: 'ગાય દફનાવવા', date: '18/8/26', name: 'હાર્દિકભાઈ (વા.નં. 30 -> JCB દફનાવવાના)', reason: 'ગાય દફનાવવા', proof: 'હાર્દિકભાઈ હસ્તે' },
+            { id: 'v-10', type: 'javak', amount: 150,  unit: 'ઢાળ મારું મજૂરી', date: '25/10/26', name: 'સોમભાઈ (વા.નં. 33)', reason: 'એન્ટ્રી ગેટ આગળ ઢાળ મજૂરી', proof: 'સોમભાઈ ને ઉમંગભાઈ હસ્તે' },
+            { id: 'v-11', type: 'javak', amount: 1000, unit: 'દીવાળી ભેટ', date: '15/11/26', name: 'જમાદાર-2, કચરાની ગાડી', reason: '—', proof: 'સંજયભાઈ હસ્તે' },
+            { id: 'v-12', type: 'javak', amount: 350,  unit: 'ગેઝેબો લાઇટ 30w', date: '08/11/26', name: 'બાલાજી ઇલેક્ટ્રિક એન્ડ હાર્ડવેર', reason: 'ગેઝેબો લાઇટ નવી', proof: 'બિલ નંબર:1852' }
+        ];
+
+        let entries = [];
+        let summaryChart = null;
+        let currentTab = 'dashboard';
+        let confirmCallback = null;
+
+        // Format currency in Indian Rupee format
+        function formatINR(num) {
+            return '₹' + Number(num || 0).toLocaleString('en-IN');
+        }
+
+        // Load from localStorage or initialize default data
+        function loadData() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    if (Array.isArray(parsed)) {
+                        entries = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('Error loading localStorage:', e);
+            }
+            entries = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            saveData();
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+            } catch (e) {
+                console.error('Error saving to localStorage:', e);
+            }
+        }
+
+        // Show Toast Notification
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bg = type === 'success' ? 'bg-slate-900 text-white' : 'bg-rose-600 text-white';
+            toast.className = `${bg} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 pointer-events-auto transition-all duration-300`;
+            toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : 'alert-circle'}" class="w-4 h-4"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        // Tab Switching
+        function switchTab(tab) {
+            currentTab = tab;
+            ['dashboard', 'jama', 'javak'].forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    view.classList.remove('hidden');
+                    btn.className = 'tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-indigo-50 text-indigo-700';
+                } else {
+                    view.classList.add('hidden');
+                    btn.className = 'tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all text-slate-600 hover:bg-slate-50';
+                }
+            });
+            if (tab === 'dashboard') {
+                updateChart();
+            }
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobileMenu');
+            menu.classList.toggle('hidden');
+        }
+
+        // Render Everything
+        function renderApp() {
+            const jamaEntries = entries.filter(e => e.type === 'jama');
+            const javakEntries = entries.filter(e => e.type === 'javak');
+
+            const totalJama = jamaEntries.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+            const totalJavak = javakEntries.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+            const netBalance = totalJama - totalJavak;
+
+            // Update Summary Cards
+            document.getElementById('statTotalJama').textContent = formatINR(totalJama);
+            document.getElementById('statCountJama').textContent = `${jamaEntries.length} એન્ટ્રીઓ`;
+            document.getElementById('statTotalJavak').textContent = formatINR(totalJavak);
+            document.getElementById('statCountJavak').textContent = `${javakEntries.length} એન્ટ્રીઓ`;
+            document.getElementById('statBalance').textContent = formatINR(netBalance);
+            document.getElementById('statTotalEntries').textContent = entries.length;
+
+            document.getElementById('badge-jama').textContent = jamaEntries.length;
+            document.getElementById('badge-javak').textContent = javakEntries.length;
+            document.getElementById('jamaSubTotal').textContent = formatINR(totalJama);
+            document.getElementById('javakSubTotal').textContent = formatINR(totalJavak);
+
+            renderRecentEntries();
+            renderTables();
+            updateChart(totalJama, totalJavak);
+            lucide.createIcons();
+        }
+
+        // Recent Entries on Dashboard
+        function renderRecentEntries() {
+            const list = document.getElementById('recentEntriesList');
+            const recent = [...entries].reverse().slice(0, 8);
+            if (recent.length === 0) {
+                list.innerHTML = `<p class="text-sm text-slate-400 py-6 text-center">કોઈ એન્ટ્રી નથી</p>`;
+                return;
+            }
+            list.innerHTML = recent.map(item => {
+                const isJama = item.type === 'jama';
+                return `
+                    <div class="py-3 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center ${isJama ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}">
+                                <i data-lucide="${isJama ? 'arrow-down-left' : 'arrow-up-right'}" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(item.name || item.unit || item.reason || '—')}</div>
+                                <div class="text-xs text-slate-500 truncate">
+                                    <span>${escapeHtml(item.date || '—')}</span>
+                                    ${item.unit && item.unit !== '—' ? ` • ${escapeHtml(item.unit)}` : ''}
+                                    ${item.reason && item.reason !== '—' ? ` • ${escapeHtml(item.reason)}` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-right flex-shrink-0">
+                            <div class="text-sm font-bold ${isJama ? 'text-emerald-600' : 'text-rose-600'}">
+                                ${isJama ? '+' : '-'}${formatINR(item.amount)}
+                            </div>
+                            <div class="text-[11px] text-slate-400">${isJama ? 'જમા' : 'જાવક'}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Render Jama & Javak Tables with Search Filter
+        function renderTables() {
+            const jamaQuery = (document.getElementById('searchJama')?.value || '').toLowerCase().trim();
+            const javakQuery = (document.getElementById('searchJavak')?.value || '').toLowerCase().trim();
+
+            const jamaFiltered = entries.filter(e => e.type === 'jama' && matchesQuery(e, jamaQuery));
+            const javakFiltered = entries.filter(e => e.type === 'javak' && matchesQuery(e, javakQuery));
+
+            // Render Jama
+            const jamaBody = document.getElementById('jamaTableBody');
+            const jamaEmpty = document.getElementById('jamaEmptyState');
+            if (jamaFiltered.length === 0) {
+                jamaBody.innerHTML = '';
+                jamaEmpty.classList.remove('hidden');
+            } else {
+                jamaEmpty.classList.add('hidden');
+                jamaBody.innerHTML = jamaFiltered.map((e, idx) => `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3 px-4 text-slate-400 text-xs">${idx + 1}</td>
+                        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(e.date || '—')}</td>
+                        <td class="py-3 px-4 font-medium text-slate-800 whitespace-nowrap">${escapeHtml(e.unit || '—')}</td>
+                        <td class="py-3 px-4 text-slate-700">${escapeHtml(e.name || '—')}</td>
+                        <td class="py-3 px-4 text-slate-600">${escapeHtml(e.reason || '—')}</td>
+                        <td class="py-3 px-4 text-right font-bold text-emerald-600 whitespace-nowrap">${formatINR(e.amount)}</td>
+                        <td class="py-3 px-4 text-center no-print">
+                            <div class="inline-flex items-center gap-1">
+                                <button onclick="openEditModal('${e.id}')" title="Edit" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="confirmDelete('${e.id}')" title="Delete" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            // Render Javak
+            const javakBody = document.getElementById('javakTableBody');
+            const javakEmpty = document.getElementById('javakEmptyState');
+            if (javakFiltered.length === 0) {
+                javakBody.innerHTML = '';
+                javakEmpty.classList.remove('hidden');
+            } else {
+                javakEmpty.classList.add('hidden');
+                javakBody.innerHTML = javakFiltered.map((e, idx) => `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3 px-4 text-slate-400 text-xs">${idx + 1}</td>
+                        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(e.date || '—')}</td>
+                        <td class="py-3 px-4 font-medium text-slate-800 whitespace-nowrap">${escapeHtml(e.unit || '—')}</td>
+                        <td class="py-3 px-4 text-slate-700">${escapeHtml(e.name || '—')}</td>
+                        <td class="py-3 px-4 text-slate-600">${escapeHtml(e.reason || '—')}</td>
+                        <td class="py-3 px-4 text-slate-500 text-xs">${escapeHtml(e.proof || '—')}</td>
+                        <td class="py-3 px-4 text-right font-bold text-rose-600 whitespace-nowrap">${formatINR(e.amount)}</td>
+                        <td class="py-3 px-4 text-center no-print">
+                            <div class="inline-flex items-center gap-1">
+                                <button onclick="openEditModal('${e.id}')" title="Edit" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="confirmDelete('${e.id}')" title="Delete" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function matchesQuery(entry, q) {
+            if (!q) return true;
+            const hay = [entry.date, entry.unit, entry.name, entry.reason, entry.proof, String(entry.amount)]
+                .join(' ')
+                .toLowerCase();
+            return hay.includes(q);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Chart.js Breakdown
+        function updateChart(totalJama, totalJavak) {
+            if (totalJama === undefined || totalJavak === undefined) {
+                totalJama = entries.filter(e => e.type === 'jama').reduce((s, e) => s + Number(e.amount || 0), 0);
+                totalJavak = entries.filter(e => e.type === 'javak').reduce((s, e) => s + Number(e.amount || 0), 0);
+            }
+            const ctx = document.getElementById('summaryChart');
+            if (!ctx) return;
+
+            if (summaryChart) {
+                summaryChart.data.datasets[0].data = [totalJama, totalJavak];
+                summaryChart.update();
+                return;
+            }
+
+            summaryChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['જમા / આવક (₹)', 'જાવક / ખર્ચ (₹)'],
+                    datasets: [{
+                        data: [totalJama, totalJavak],
+                        backgroundColor: ['#10b981', '#f43f5e'],
+                        borderWidth: 0,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 16,
+                                font: { family: "'Noto Sans Gujarati', 'Inter', sans-serif", size: 12 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.label}: ₹${Number(context.raw).toLocaleString('en-IN')}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Modal Functions
+        function openAddModal(defaultType = 'jama') {
+            document.getElementById('entryForm').reset();
+            document.getElementById('entryId').value = '';
+            document.getElementById('modalTitle').textContent = 'નવી એન્ટ્રી ઉમેરો';
+            const radio = document.querySelector(`input[name="entryType"][value="${defaultType}"]`);
+            if (radio) radio.checked = true;
+
+            // Default today's date in DD/MM/YY format
+            const now = new Date();
+            const dd = now.getDate();
+            const mm = now.getMonth() + 1;
+            const yy = String(now.getFullYear()).slice(-2);
+            document.getElementById('entryDate').value = `${dd}/${mm}/${yy}`;
+
+            toggleProofField();
+            document.getElementById('entryModal').classList.remove('hidden');
+            document.getElementById('entryAmount').focus();
+        }
+
+        function openEditModal(id) {
+            const entry = entries.find(e => e.id === id);
+            if (!entry) return;
+
+            document.getElementById('entryId').value = entry.id;
+            document.getElementById('modalTitle').textContent = 'એન્ટ્રી સુધારો (Edit Entry)';
+            const radio = document.querySelector(`input[name="entryType"][value="${entry.type}"]`);
+            if (radio) radio.checked = true;
+
+            document.getElementById('entryAmount').value = entry.amount;
+            document.getElementById('entryDate').value = entry.date || '';
+            document.getElementById('entryUnit').value = entry.unit || '';
+            document.getElementById('entryName').value = entry.name || '';
+            document.getElementById('entryReason').value = entry.reason || '';
+            document.getElementById('entryProof').value = entry.proof || '';
+
+            toggleProofField();
+            document.getElementById('entryModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('entryModal').classList.add('hidden');
+        }
+
+        function toggleProofField() {
+            const type = document.querySelector('input[name="entryType"]:checked')?.value;
+            const wrapper = document.getElementById('proofFieldWrapper');
+            if (type === 'javak') {
+                wrapper.classList.remove('opacity-70');
+            } else {
+                wrapper.classList.add('opacity-70');
+            }
+        }
+
+        function saveEntry(e) {
+            e.preventDefault();
+            const id = document.getElementById('entryId').value;
+            const type = document.querySelector('input[name="entryType"]:checked').value;
+            const amount = Number(document.getElementById('entryAmount').value);
+            const date = document.getElementById('entryDate').value.trim() || '—';
+            const unit = document.getElementById('entryUnit').value.trim() || '—';
+            const name = document.getElementById('entryName').value.trim() || '—';
+            const reason = document.getElementById('entryReason').value.trim() || '—';
+            const proof = document.getElementById('entryProof').value.trim();
+
+            if (!amount || amount <= 0) {
+                showToast('કૃપા કરીને માન્ય રકમ દાખલ કરો', 'error');
+                return;
+            }
+
+            if (id) {
+                const idx = entries.findIndex(item => item.id === id);
+                if (idx !== -1) {
+                    entries[idx] = { id, type, amount, date, unit, name, reason, proof };
+                    showToast('એન્ટ્રી સફળતાપૂર્વક અપડેટ થઈ');
+                }
+            } else {
+                entries.push({
+                    id: `${type}-${Date.now()}`,
+                    type, amount, date, unit, name, reason, proof
+                });
+                showToast(type === 'jama' ? 'નવી જમા એન્ટ્રી ઉમેરાઈ' : 'નવી જાવક એન્ટ્રી ઉમેરાઈ');
+            }
+
+            saveData();
+            closeModal();
+            renderApp();
+        }
+
+        // Confirmation Modal Logic
+        function showConfirm(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirmActionBtn').addEventListener('click', () => {
+            if (typeof confirmCallback === 'function') confirmCallback();
+            closeConfirmModal();
+        });
+
+        function confirmDelete(id) {
+            showConfirm(
+                'એન્ટ્રી ડિલીટ કરવી છે?',
+                'શું તમે ખરેખર આ એન્ટ્રી કાયમ માટે દૂર કરવા માંગો છો?',
+                () => {
+                    entries = entries.filter(e => e.id !== id);
+                    saveData();
+                    renderApp();
+                    showToast('એન્ટ્રી ડિલીટ થઈ ગઈ');
+                }
+            );
+        }
+
+        function confirmResetData() {
+            showConfirm(
+                'મૂળ ડેટા પર રીસેટ કરવું છે?',
+                'તમારી બધી નવી એન્ટ્રીઓ હટી જશે અને 2026 ની મૂળ Excel એન્ટ્રીઓ ફરીથી લોડ થશે.',
+                () => {
+                    entries = JSON.parse(JSON.stringify(DEFAULT_DATA));
+                    saveData();
+                    renderApp();
+                    showToast('મૂળ 2026 ડેટા રીસેટ થઈ ગયો');
+                }
+            );
+        }
+
+        // Export to Excel-compatible CSV (with UTF-8 BOM for Gujarati text)
+        function exportToCSV() {
+            const headers = ['Type (પ્રકાર)', 'Date (તારીખ)', 'Unit/Reference (રેફરન્સ)', 'Name (નામ)', 'Reason (કારણ)', 'Proof (પ્રૂફ)', 'Amount (રકમ ₹)'];
+            const rows = entries.map(e => [
+                e.type === 'jama' ? 'જમા (Income)' : 'જાવક (Expense)',
+                e.date,
+                e.unit,
+                e.name,
+                e.reason,
+                e.proof || '',
+                e.amount
+            ]);
+
+            const totalJama = entries.filter(e => e.type === 'jama').reduce((s, e) => s + Number(e.amount || 0), 0);
+            const totalJavak = entries.filter(e => e.type === 'javak').reduce((s, e) => s + Number(e.amount || 0), 0);
+            rows.push([]);
+            rows.push(['કુલ જમા (Total Income)', '', '', '', '', '', totalJama]);
+            rows.push(['કુલ જાવક (Total Expense)', '', '', '', '', '', totalJavak]);
+            rows.push(['ચોખ્ખી સિલક (Net Balance)', '', '', '', '', '', totalJama - totalJavak]);
+
+            const csvContent = '\uFEFF' + [headers, ...rows]
+                .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Aavak_Javak_Hisab_2026_${new Date().toISOString().slice(0,10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Excel / CSV ફાઇલ ડાઉનલોડ થઈ');
+        }
+
+        // Initialize App
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('printDate').textContent = 'Date: ' + new Date().toLocaleDateString('en-IN');
+            loadData();
+            renderApp();
+        });
+    </script>
+</body>
+</html>
